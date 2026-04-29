@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>JSON to Cypress IT Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-6">
+  <div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-bold mb-4">Upload JSON → Cypress IT Case</h1>
+    <input type="file" id="fileInput" accept=".json" class="block mb-4" />
+    <div class="flex gap-2 mb-4">
+      <button onclick="convertFile()" class="bg-blue-500 text-white px-4 py-2 rounded">Convert</button>
+      <button onclick="downloadFile()" class="bg-green-600 text-white px-4 py-2 rounded">Download</button>
+    </div>
+    <label>Preview</label>
+    <textarea id="output" class="w-full h-96 p-3 border rounded" placeholder="Result will appear here..."></textarea>
+  </div>
+
+  <script>
+    let generatedCode = '';
+
+    function convertFile() {
+      const file = document.getElementById('fileInput').files[0];
+      const outputEl = document.getElementById('output');
+
+      if (!file) {
+        alert('Upload file JSON dulu');
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = function(e) {
+        try {
+          const json = JSON.parse(e.target.result);
+
+          if (!json.suites || !Array.isArray(json.suites)) {
+            throw new Error('Format JSON tidak sesuai (missing suites)');
+          }
+
+          function generateSuite(suite, indent = 0) {
+            const space = '  '.repeat(indent);
+            let code = '';
+
+            if (suite.title) {
+              code += `${space}describe("${suite.title}", () => {\n`;
+            }
+
+            // cases
+            if (suite.cases && suite.cases.length > 0) {
+              suite.cases.forEach(testCase => {
+                if (testCase.title) {
+                  code += `${space}  it("${testCase.title}", () => {})\n`;
+                }
+              });
+            }
+
+            // nested suites
+            if (suite.suites && suite.suites.length > 0) {
+              suite.suites.forEach(child => {
+                code += generateSuite(child, indent + 1);
+              });
+            }
+
+            if (suite.title) {
+              code += `${space}})\n\n`;
+            }
+
+            return code;
+          }
+
+          let finalCode = '';
+
+          json.suites.forEach(suite => {
+            finalCode += generateSuite(suite);
+          });
+
+          generatedCode = finalCode;
+          outputEl.value = generatedCode;
+
+        } catch (err) {
+          outputEl.value = 'Error: ' + err.message;
+        }
+      };
+
+      reader.readAsText(file);
+    }
+
+    function downloadFile() {
+      if (!generatedCode) {
+        alert('Belum ada hasil convert');
+        return;
+      }
+
+      const blob = new Blob([generatedCode], { type: 'text/javascript' });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'untitled.cy.js';
+      a.click();
+
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
